@@ -245,6 +245,20 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     private fun screenHeightDp()=resources.configuration.screenHeightDp.toFloat()
     private fun textScale()=when(store.prefs.getInt("text_scale",1)){0->1f;2->1.28f;else->1.13f}
     private fun layoutPlan()=nowLayout(screenWidthDp(),screenHeightDp())
+    private fun isCompactPortrait()=compactPortrait(screenWidthDp(),screenHeightDp())
+    private fun headerHeightDp()=if(isCompactPortrait())54 else if(screenHeightDp()<450)57 else if(screenWidthDp()<380)68 else 78
+    private fun navHeightDp()=if(isCompactPortrait())60 else if(screenHeightDp()<450)57 else 72
+    // LinearLayout truyền chiều cao còn lại của body vào onMeasure. Lấy chính
+    // kích thước được đo, không tính theo pixel quảng cáo hay model thiết bị.
+    private fun compactHeightSpec(heightMeasureSpec:Int):Int {
+        val header=dp(headerHeightDp())+dp(1)
+        val footer=dp(navHeightDp())+dp(1)
+        val available=if(View.MeasureSpec.getMode(heightMeasureSpec)==View.MeasureSpec.UNSPECIFIED)
+            (dp(screenHeightDp())-header-footer).coerceAtLeast(0)
+        else View.MeasureSpec.getSize(heightMeasureSpec)
+        val limit=compactPlayerHeightLimit(available,header,footer)
+        return View.MeasureSpec.makeMeasureSpec(limit,View.MeasureSpec.AT_MOST)
+    }
     private fun listWidthDp()=if(selectedPage==Page.NOW) layoutPlan().queueWidth else screenWidthDp()-28f
     private fun txt(s: String,size: Float=16f,color: Int=INK,lines: Int=1,italic: Boolean=false): TextView =
         TextView(this).apply {
@@ -337,40 +351,42 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
 
     private fun makeHeader() {
         val header=FrameLayout(this).apply{setBackgroundColor(panelColor())}
-        shell.addView(header,LinearLayout.LayoutParams(-1,dp(if(screenHeightDp()<450)57 else if(screenWidthDp()<380)68 else 78)))
+        val compact=isCompactPortrait()
+        shell.addView(header,LinearLayout.LayoutParams(-1,dp(headerHeightDp())))
         val decor=HeaderArt(this)
-        if(screenWidthDp()>=480 && screenHeightDp()>=450) {
+        if(!compact && screenWidthDp()>=480 && screenHeightDp()>=450) {
             val artWidth=(screenWidthDp()*.33f).coerceAtMost(186f)
             header.addView(decor,FrameLayout.LayoutParams(dp(artWidth),dp(57),Gravity.CENTER_VERTICAL or Gravity.END).apply {rightMargin=dp(73)})
         }
         val row=horizontal();header.addView(row,FrameLayout.LayoutParams(-1,-1))
         val mark=ImageView(this).apply{setImageDrawable(MusicIcon("wave",INK));scaleType=ImageView.ScaleType.FIT_CENTER;pad(this,2,2,2,2)}
-        row.addView(mark,LinearLayout.LayoutParams(dp(29),dp(30)))
-        spacer(row,8)
+        row.addView(mark,LinearLayout.LayoutParams(dp(if(compact)24 else 29),dp(if(compact)24 else 30)))
+        spacer(row,if(compact)6 else 8)
         val brand=vertical()
-        val title=txt("Boox Go Music",if(screenWidthDp()<360)19f else if(screenWidthDp()<420)22f else 26f,INK,1,true).apply {
+        val title=txt("Boox Go Music",if(compact)17.5f else if(screenWidthDp()<360)19f else if(screenWidthDp()<420)22f else 26f,INK,1,true).apply {
             // Thương hiệu luôn nằm gọn trong vùng header kể cả khi tăng cỡ chữ.
             setAutoSizeTextTypeUniformWithConfiguration(15, (textSize/resources.displayMetrics.scaledDensity).roundToInt().coerceAtLeast(16),1,TypedValue.COMPLEX_UNIT_SP)
         }
-        brand.addView(title,LinearLayout.LayoutParams(-1,dp(if(screenHeightDp()<450)33 else 43)));brand.addView(txt("A Music Player by Dương Bùi",if(screenWidthDp()<390)10.5f else 12.5f,MUTED,1,true).apply {
+        brand.addView(title,LinearLayout.LayoutParams(-1,dp(if(compact)29 else if(screenHeightDp()<450)33 else 43)));brand.addView(txt("A Music Player by Dương Bùi",if(compact)9.5f else if(screenWidthDp()<390)10.5f else 12.5f,MUTED,1,true).apply {
             setAutoSizeTextTypeUniformWithConfiguration(9,(textSize/resources.displayMetrics.scaledDensity).roundToInt().coerceAtLeast(10),1,TypedValue.COMPLEX_UNIT_SP)
-        },LinearLayout.LayoutParams(-1,dp(21)))
+        },LinearLayout.LayoutParams(-1,dp(if(compact)16 else 21)))
         weight(row,brand)
-        row.addView(icon("search","Tìm nhạc",23,42){searchVisible=true;searchQuery="";libraryGroup=null;libraryMode="Bài hát";changePage(Page.LIBRARY)})
-        row.addView(icon("settings","Cài đặt",23,42){ if(selectedPage==Page.SETTINGS)changePage(settingsFrom) else changePage(Page.SETTINGS)})
+        row.addView(icon("search","Tìm nhạc",if(compact)20 else 23,42){searchVisible=true;searchQuery="";libraryGroup=null;libraryMode="Bài hát";changePage(Page.LIBRARY)})
+        row.addView(icon("settings","Cài đặt",if(compact)20 else 23,42){ if(selectedPage==Page.SETTINGS)changePage(settingsFrom) else changePage(Page.SETTINGS)})
     }
     private fun makeNav() {
         val nav=horizontal().apply{setBackgroundColor(panelColor())}
-        shell.addView(nav,LinearLayout.LayoutParams(-1,dp(if(screenHeightDp()<450)57 else 72)))
+        val compact=isCompactPortrait()
+        shell.addView(nav,LinearLayout.LayoutParams(-1,dp(navHeightDp())))
         listOf(Triple(Page.NOW,"headphones","Đang phát"),Triple(Page.PLAYLIST,"list","Playlist"),Triple(Page.FAVORITES,"heart","Yêu thích"),Triple(Page.LIBRARY,"library","Thư viện")).forEach { (page,kind,label) ->
             val item=vertical().apply {gravity=Gravity.CENTER;pad(this,0,5,0,3)}
             val color=if(selectedPage==page) INK else MUTED
             val img=ImageView(this).apply{setImageDrawable(MusicIcon(if(page==Page.FAVORITES&&selectedPage==page)"heartfill" else kind,color))}
-            item.addView(img,LinearLayout.LayoutParams(dp(26),dp(26)))
-            item.addView(txt(label,if(screenWidthDp()<390)12.5f else 14.5f,color).apply{
+            item.addView(img,LinearLayout.LayoutParams(dp(if(compact)22 else 26),dp(if(compact)22 else 26)))
+            item.addView(txt(label,if(compact)11.5f else if(screenWidthDp()<390)12.5f else 14.5f,color).apply{
                 gravity=Gravity.CENTER
                 setAutoSizeTextTypeUniformWithConfiguration(10,(textSize/resources.displayMetrics.scaledDensity).roundToInt().coerceAtLeast(11),1,TypedValue.COMPLEX_UNIT_SP)
-            },LinearLayout.LayoutParams(-1,dp(23)))
+            },LinearLayout.LayoutParams(-1,dp(if(compact)20 else 23)))
             spacer(item,2)
             item.addView(View(this).apply{setBackgroundColor(if(selectedPage==page)INK else Color.TRANSPARENT)},LinearLayout.LayoutParams(dp(51),dp(2)))
             nav.addView(item,LinearLayout.LayoutParams(0,-1,1f));item.contentDescription=label;clicked(item){changePage(page)}
@@ -380,9 +396,28 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     /** Hero bất đối xứng. Khu transport có chiều cao riêng và lề dưới 10dp, không thể đè đường phân cách. */
     private fun makeNow() {
         val plan=layoutPlan()
-        val player=vertical()
+        val compact=plan.compactPortrait
+        val compactShort=compact && screenHeightDp()<600f
+        // Màn di động đủ cao: giữ transport cố định, chỉ vùng ảnh/thông tin có thể
+        // cuộn nếu font hệ thống lớn. Màn cực thấp: cuộn cả player để truy cập mọi nút.
+        val player=if(compact && !compactShort) object:LinearLayout(this){
+            init { orientation=VERTICAL }
+            override fun onMeasure(widthMeasureSpec:Int,heightMeasureSpec:Int){
+                super.onMeasure(widthMeasureSpec,compactHeightSpec(heightMeasureSpec))
+            }
+        } else vertical()
         val queuePanel=vertical()
-        if(plan.twoPane) {
+        if(compact){
+            if(compactShort){
+                val scroll=object:ScrollView(this){
+                    override fun onMeasure(widthMeasureSpec:Int,heightMeasureSpec:Int){
+                        super.onMeasure(widthMeasureSpec,compactHeightSpec(heightMeasureSpec))
+                    }
+                }.apply{isFillViewport=false;overScrollMode=View.OVER_SCROLL_NEVER;addView(player)}
+                body.addView(scroll,LinearLayout.LayoutParams(-1,-2))
+            }else body.addView(player,LinearLayout.LayoutParams(-1,-2))
+            addRule(body,INK);weight(body,queuePanel)
+        } else if(plan.twoPane) {
             // Màn ngang: người nghe vẫn thấy điều khiển và danh sách cùng lúc.
             val split=horizontal().apply{gravity=Gravity.TOP}
             weight(body,split)
@@ -401,8 +436,14 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             body.addView(player,LinearLayout.LayoutParams(-1,-2))
             addRule(body,INK);weight(body,queuePanel)
         }
-        val hero=horizontal().apply {pad(this,6,12,6,8)}
-        player.addView(hero,LinearLayout.LayoutParams(-1,-2))
+        val hero=horizontal().apply {pad(this,6,if(compact)4 else 12,6,if(compact)3 else 8)}
+        if(compact && !compactShort){
+            val heroScroll=ScrollView(this).apply{
+                isFillViewport=false;overScrollMode=View.OVER_SCROLL_NEVER
+                addView(hero,FrameLayout.LayoutParams(-1,-2))
+            }
+            player.addView(heroScroll,LinearLayout.LayoutParams(-1,-2,1f))
+        }else player.addView(hero,LinearLayout.LayoutParams(-1,-2))
         heroImage=ImageView(this).apply {background=GradientDrawable().apply{setColor(0x11ffffff);setStroke(dp(1),0xffaaaaaa.toInt())}}
         val coverSize=plan.cover
         // Hai vùng overlay có kích thước cố định; ảnh nằm nguyên vị trí.
@@ -414,23 +455,24 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         coverFrame.addView(heroRecordMark,FrameLayout.LayoutParams(markSize,markSize,Gravity.CENTER))
         coverFrame.addView(heroCoverMark,FrameLayout.LayoutParams(dp(28),dp(28),Gravity.BOTTOM or Gravity.END).apply{setMargins(0,0,dp(5),dp(5))})
         hero.addView(coverFrame,LinearLayout.LayoutParams(dp(coverSize),dp(coverSize)))
-        spacer(hero,if(plan.playerWidth<350)8 else 14)
+        spacer(hero,if(compact)10 else if(plan.playerWidth<350)8 else 14)
         val details=vertical().apply {gravity=Gravity.CENTER_VERTICAL;minimumHeight=dp(coverSize)}
         hero.addView(details,LinearLayout.LayoutParams(0,-2,1f))
         val h=horizontal()
-        val label=txt("ĐANG PHÁT",11f,MUTED).apply {letterSpacing=.10f}
+        val label=txt("ĐANG PHÁT",if(compact)9f else 11f,MUTED).apply {letterSpacing=.10f}
         weight(h,label)
-        heroHeart=icon("heart","Thêm vào yêu thích",22,44){ currentSong()?.let { toggleHeart(it.id) } }
+        heroHeart=icon("heart","Thêm vào yêu thích",if(compact)19 else 22,44){ currentSong()?.let { toggleHeart(it.id) } }
         heroHeart?.let(h::addView)
-        h.addView(icon("more","Tùy chọn bài hát",20,40){currentSong()?.let{songMenu(it)}})
+        h.addView(icon("more","Tùy chọn bài hát",if(compact)17 else 20,40){currentSong()?.let{songMenu(it)}})
         details.addView(h,LinearLayout.LayoutParams(-1,dp(44)))
-        heroName=txt("Chưa có nhạc",if(plan.playerWidth<340)19f else if(plan.playerWidth>520)26f else 23f,INK,if(plan.playerWidth<410)3 else 2,true)
-        heroArtist=txt("",17f,MUTED,2)
-        heroMeta=txt("",12f,MUTED,2)
-        details.addView(heroName);spacer(details,3);details.addView(heroArtist)
-        spacer(details,8);addRule(details,0xffc0c0c0.toInt());spacer(details,7);details.addView(heroMeta)
+        heroName=txt("Chưa có nhạc",if(compact)16.5f else if(plan.playerWidth<340)19f else if(plan.playerWidth>520)26f else 23f,INK,if(compact)2 else if(plan.playerWidth<410)3 else 2,true)
+        heroArtist=txt("",if(compact)12.5f else 17f,MUTED,if(compact)1 else 2)
+        heroMeta=txt("",if(compact)10.5f else 12f,MUTED,if(compact)1 else 2)
+        if(compact){heroName?.includeFontPadding=false;heroArtist?.includeFontPadding=false;heroMeta?.includeFontPadding=false}
+        details.addView(heroName);spacer(details,if(compact)2 else 3);details.addView(heroArtist)
+        spacer(details,if(compact)3 else 8);addRule(details,0xffc0c0c0.toInt());spacer(details,if(compact)3 else 7);details.addView(heroMeta)
 
-        val controls=vertical().apply{pad(this,7,1,7,10)}
+        val controls=vertical().apply{pad(this,7,1,7,if(compact)4 else 10)}
         player.addView(controls,LinearLayout.LayoutParams(-1,-2))
         seek=SeekBar(this).apply {
             max=10000;styleSlider(this);pad(this,8,0,8,0);contentDescription="Vị trí phát nhạc"
@@ -449,33 +491,33 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
                 }
             })
         }
-        controls.addView(seek,LinearLayout.LayoutParams(-1,dp(25)))
+        controls.addView(seek,LinearLayout.LayoutParams(-1,dp(if(compact)23 else 25)))
         val time=horizontal()
-        elapsed=txt("00:00",13f,MUTED);remaining=txt("−00:00",13f,MUTED)
+        elapsed=txt("00:00",if(compact)11.5f else 13f,MUTED);remaining=txt("−00:00",if(compact)11.5f else 13f,MUTED)
         weight(time,elapsed!!);time.addView(remaining)
         controls.addView(time,LinearLayout.LayoutParams(-1,-2))
         // Hàng nút là vùng riêng 68dp; nút Play chỉ 58dp. Không tràn khỏi hàng.
         val transport=horizontal().apply{gravity=Gravity.CENTER}
-        controls.addView(transport,LinearLayout.LayoutParams(-1,dp(70)))
+        controls.addView(transport,LinearLayout.LayoutParams(-1,dp(if(compact)54 else 70)))
         fun transportSlot(button: ImageButton){
             val frame=FrameLayout(this);val params=button.layoutParams as LinearLayout.LayoutParams
             frame.addView(button,FrameLayout.LayoutParams(params.width,params.height,Gravity.CENTER))
             transport.addView(frame,LinearLayout.LayoutParams(0,-1,1f))
         }
-        shuffleControl=icon("shuffle","Phát ngẫu nhiên",27,48,MUTED){ controller?.let{it.shuffleModeEnabled=!it.shuffleModeEnabled};updateButtons() }
+        shuffleControl=icon("shuffle","Phát ngẫu nhiên",if(compact)23 else 27,48,MUTED){ controller?.let{it.shuffleModeEnabled=!it.shuffleModeEnabled};updateButtons() }
         transportSlot(shuffleControl!!)
-        transportSlot(icon("back","Bài trước",28,48){previous()})
-        playControl=icon("play","Phát hoặc tạm dừng",30,58,WHITE){togglePlay()}.apply {
+        transportSlot(icon("back","Bài trước",if(compact)24 else 28,48){previous()})
+        playControl=icon("play","Phát hoặc tạm dừng",if(compact)26 else 30,if(compact)48 else 58,WHITE){togglePlay()}.apply {
             background=GradientDrawable().apply{shape=GradientDrawable.OVAL;setColor(0xff333333.toInt());setStroke(dp(1),0xff333333.toInt())}
         }
         transportSlot(playControl!!)
-        transportSlot(icon("next","Bài tiếp",28,48){next()})
-        repeatControl=icon("repeat","Lặp lại",27,48,MUTED){controller?.let{it.repeatMode=(it.repeatMode+1)%3};updateButtons()}
+        transportSlot(icon("next","Bài tiếp",if(compact)24 else 28,48){next()})
+        repeatControl=icon("repeat","Lặp lại",if(compact)23 else 27,48,MUTED){controller?.let{it.repeatMode=(it.repeatMode+1)%3};updateButtons()}
         transportSlot(repeatControl!!)
-        val head=horizontal().apply{pad(this,3,2,0,2)}
-        head.addView(icon("list","Danh sách phát",22,43){changePage(Page.PLAYLIST)})
-        weight(head,txt("Danh sách phát",if(plan.queueWidth<360)17f else 21f,INK,2))
-        nowCount=txt("${queue().size} bài",13f,MUTED)
+        val head=horizontal().apply{pad(this,3,if(compact)0 else 2,0,if(compact)0 else 2)}
+        head.addView(icon("list","Danh sách phát",if(compact)19 else 22,if(compact)40 else 43){changePage(Page.PLAYLIST)})
+        weight(head,txt("Danh sách phát",if(compact)16.5f else if(plan.queueWidth<360)17f else 21f,INK,if(compact)1 else 2))
+        nowCount=txt("${queue().size} bài",if(compact)11.5f else 13f,MUTED)
         head.addView(nowCount)
         head.addView(icon("right","Mở thư viện",16,36){changePage(Page.LIBRARY)})
         queuePanel.addView(head,LinearLayout.LayoutParams(-1,-2))
@@ -611,25 +653,28 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         }
     }
     private inner class TrackRow: LinearLayout(this@MainActivity){
-        private val index=txt("",12f,MUTED,1,true).apply{gravity=Gravity.CENTER}
+        private val compact=selectedPage==Page.NOW && isCompactPortrait()
+        private val index=txt("",if(compact)10.5f else 12f,MUTED,1,true).apply{gravity=Gravity.CENTER}
         private val pulse=PlayingMark(this@MainActivity,WHITE).apply{visibility=View.GONE}
         private var rowNumber=0
         private var rowActive=false
         private val image=ImageView(this@MainActivity).apply {scaleType=ImageView.ScaleType.CENTER_CROP}
-        private val title=txt("",16f,INK,1)
-        private val artist=txt("",12.8f,MUTED,1)
-        private val duration=txt("",12.5f,MUTED)
-        private val heart=icon("heart","Yêu thích",21,44){ bound?.let{toggleHeart(it.id)} }
-        private val more=icon("more","Tùy chọn",18,34){ bound?.let{songMenu(it)} }
+        private val title=txt("",if(compact)14f else 16f,INK,1)
+        private val artist=txt("",if(compact)11.5f else 12.8f,MUTED,1)
+        private val duration=txt("",if(compact)11f else 12.5f,MUTED)
+        private val heart=icon("heart","Yêu thích",if(compact)19 else 21,44){ bound?.let{toggleHeart(it.id)} }
+        private val more=icon("more","Tùy chọn",if(compact)16 else 18,34){ bound?.let{songMenu(it)} }
         private var bound:Song?=null
         init{
             orientation=HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;pad(this,3,3,0,3)
-            minimumHeight=dp(if(store.prefs.getBoolean("compact_rows",false))57 else 67)
+            minimumHeight=dp(if(compact) (if(store.prefs.getBoolean("compact_rows",false))50 else 55)
+                else if(store.prefs.getBoolean("compact_rows",false))57 else 67)
             val indexFrame=FrameLayout(this@MainActivity)
             indexFrame.addView(index,FrameLayout.LayoutParams(-1,-1))
             indexFrame.addView(pulse,FrameLayout.LayoutParams(dp(22),dp(22),Gravity.CENTER))
-            addView(indexFrame,LayoutParams(dp(25),dp(30)));spacer(this,4)
-            addView(image,LayoutParams(dp(43),dp(43)));spacer(this,9)
+            addView(indexFrame,LayoutParams(dp(if(compact)21 else 25),dp(30)));spacer(this,if(compact)3 else 4)
+            val imageSize=dp(if(compact)35 else 43)
+            addView(image,LayoutParams(imageSize,imageSize));spacer(this,if(compact)6 else 9)
             val text=vertical();text.addView(title);text.addView(artist);addView(text,LayoutParams(0,-2,1f))
             if(listWidthDp()>=335) {spacer(this,3);addView(duration,LayoutParams(-2,-2))}
             addView(heart);addView(more)
@@ -850,7 +895,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             timerRow.addView(outline(sleepLabel,14f){selectSleep()})
             addView(timerRow)
         }
-        col.addView(txt("Boox Go Music · 0.1.2 alpha\nA Music Player by Dương Bùi",12f,MUTED,2).apply{gravity=Gravity.CENTER;pad(this,0,17,0,10)})
+        col.addView(txt("Boox Go Music · 0.1.3 alpha\nA Music Player by Dương Bùi",12f,MUTED,2).apply{gravity=Gravity.CENTER;pad(this,0,17,0,10)})
         scroll.post { scroll.scrollTo(0,eqScroll) }
     }
     private fun section(parent: LinearLayout,title:String,kind:String,action:Pair<String,()->Unit>?=null,block:LinearLayout.()->Unit) {

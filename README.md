@@ -47,7 +47,7 @@ The original monochrome design concept below established the visual direction. I
 
 ### Project status
 
-Version 0.1.2-alpha. The public source is available for review and community feedback. No general source-code license has been chosen yet. Third-party components retain their own licenses; bundled assets are included with the author's confirmation of distribution permission, not transferred or relicensed by this repository.
+Version 0.1.3-alpha. The public source is available for review and community feedback. No general source-code license has been chosen yet. Third-party components retain their own licenses; bundled assets are included with the author's confirmation of distribution permission, not transferred or relicensed by this repository.
 
 ---
 

@@ -41,12 +41,27 @@ fun toggleFavorite(current: Set<String>, id: String): Set<String> =
 fun nextProgressTick(position: Long): Long = (1000L-position.coerceAtLeast(0L)%1000L).coerceIn(50L,1000L)
 
 /** Số đo dp thực tế, không tỷ lệ cố định theo pixel vật lý của Boox. */
-data class NowLayout(val twoPane: Boolean,val shortScreen: Boolean,val playerWidth: Float,val queueWidth: Float,val cover: Float)
+data class NowLayout(val twoPane: Boolean,val shortScreen: Boolean,val playerWidth: Float,val queueWidth: Float,val cover: Float,val compactPortrait:Boolean)
+
+// Điện thoại dọc hẹp/dài, không áp dụng bố cục này cho máy đọc sách tỷ lệ 4:3.
+fun compactPortrait(width:Float,height:Float): Boolean =
+    width>0f && width<600f && height>=width*1.45f
+
+/** Giới hạn header + player không quá 40% diện tích ứng dụng theo chiều cao thực.
+ * Đơn vị do caller chọn (px hoặc dp), không dùng độ phân giải vật lý cố định. */
+fun compactPlayerHeightLimit(bodyHeight:Int,headerHeight:Int,footerHeight:Int): Int {
+    val body=bodyHeight.coerceAtLeast(0)
+    val header=headerHeight.coerceAtLeast(0)
+    val footer=footerHeight.coerceAtLeast(0)
+    return (((body.toLong()+header+footer)*2/5-header).coerceIn(0L,body.toLong())).toInt()
+}
 fun nowLayout(width:Float,height:Float): NowLayout {
     val available=(width-if(width<360)20f else 28f).coerceAtLeast(200f)
     val split=width>=540f && width>height
     val player=if(split)(available-17f)*1.04f/2.04f else available
     val queue=if(split)(available-17f)/2.04f else available
-    val cover=(player*(if(player<340) .31f else .36f)).coerceIn(75f,if(height<500)150f else 258f)
-    return NowLayout(split,!split && height<515f,player,queue,cover)
+    val compact=compactPortrait(width,height)
+    val cover=if(compact) minOf(player*.285f,height*.15f).coerceIn(64f,106f)
+        else (player*(if(player<340) .31f else .36f)).coerceIn(75f,if(height<500)150f else 258f)
+    return NowLayout(split,!split && height<515f,player,queue,cover,compact)
 }

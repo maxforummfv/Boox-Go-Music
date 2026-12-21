@@ -44,6 +44,28 @@ class ModelsTest {
         assertTrue(landscape.twoPane)
         assertTrue(landscape.queueWidth>300)
     }
+    @Test fun compactPhonePortraitPreservesReaders() {
+        for((w,h) in listOf(360f to 760f, 384f to 800f, 412f to 915f, 480f to 960f, 320f to 480f)) {
+            val plan=nowLayout(w,h)
+            assertTrue("$w x $h should be compact",plan.compactPortrait)
+            assertFalse(plan.twoPane)
+            assertTrue(plan.cover in 64f..106f)
+        }
+        for((w,h) in listOf(480f to 640f, 632f to 840f, 768f to 1024f, 840f to 632f, 800f to 360f))
+            assertFalse("$w x $h should keep regular layout",nowLayout(w,h).compactPortrait)
+        assertEquals(217.44f,nowLayout(632f,840f).cover,.02f)
+    }
+    @Test fun compactPlayerRespectsMeasuredViewport() {
+        for(viewport in listOf(300,480,600,760,800,915,1600)){
+            val header=55; val footer=61; val body=viewport-header-footer
+            val player=compactPlayerHeightLimit(body,header,footer)
+            assertTrue(player>=0)
+            assertTrue(player<=body)
+            assertTrue((header+player)*5<=viewport*2)
+            assertTrue(body-player>=viewport*3/5-footer)
+        }
+        assertEquals(0,compactPlayerHeightLimit(0,55,61))
+    }
     @Test fun eqPresetsAndInterpolation() {
         val pop=soundPresets.first{it.key=="pop"}.curve()
         assertEquals(300,pop.gainAt(60))
