@@ -1,0 +1,19 @@
+.gradle/
+.idea/
+local.properties
+**/build/
+*.iml
+
+# Không commit khóa ký, mật khẩu, bản build hay file máy cá nhân.
+*.jks
+*.keystore
+*.p12
+*.apk
+*.aab
+*.idsig
+/signing/
+keystore.properties
+.env
+.env.*
+/captures/
+.DS_Store
