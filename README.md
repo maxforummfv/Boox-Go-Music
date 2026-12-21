@@ -8,6 +8,12 @@ A lightweight, offline Android music player designed especially for BOOX and oth
 
 > **Alpha:** work in progress. Tested initially on BOOX Go 7 by the author; the newest changes and other devices still need real-device feedback.
 
+## Design concept
+
+The original monochrome design concept below established the visual direction. It is an early mock-up, not a screenshot of the current alpha build.
+
+<img src="app/src/main/assets/header_reference.png" alt="Early Boox Go Music E-Ink design concept" width="480" />
+
 ## Features
 
 - Local MP3, M4A and other Android-supported formats; multiple music folders, including subfolders.
