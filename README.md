@@ -2,67 +2,58 @@
 
 *A Music Player by Dương Bùi*
 
-A lightweight, offline Android music player designed especially for BOOX and other E-Ink devices. This is an independent community project, not an official BOOX application.
+Boox Go Music là ứng dụng nghe nhạc offline dành cho Android, được phát triển với ưu tiên dành cho máy đọc sách BOOX và các thiết bị màn hình E-Ink. Mục tiêu của dự án là tạo ra một trình phát nhạc gọn gàng, dễ sử dụng, hạn chế làm mới màn hình không cần thiết và không phụ thuộc vào kết nối mạng.
 
-[Download APK from Releases](https://github.com/maxforummfv/Boox-Go-Music/releases) · [Report an issue](https://github.com/maxforummfv/Boox-Go-Music/issues)
+Đây là dự án cá nhân của Dương Bùi, không phải ứng dụng chính thức của BOOX. Mọi góp ý từ cộng đồng đều được hoan nghênh.
 
-> **Alpha:** work in progress. Tested initially on BOOX Go 7 by the author; the newest changes and other devices still need real-device feedback.
+[**Tải APK**](https://github.com/maxforummfv/Boox-Go-Music/releases) · [Góp ý và báo lỗi](https://github.com/maxforummfv/Boox-Go-Music/issues)
 
-## Design concept
+> **Phiên bản hiện tại: v0.1.3-alpha.** Ứng dụng vẫn đang trong giai đoạn thử nghiệm. Các phiên bản trước đã được tác giả trải nghiệm trên BOOX Go 7; những thay đổi mới và khả năng tương thích với các thiết bị khác cần được kiểm thử thêm.
 
-The original monochrome design concept below established the visual direction. It is an early mock-up, not a screenshot of the current alpha build.
+## Phong cách thiết kế
 
-<img src="app/src/main/assets/header_reference.png" alt="Early Boox Go Music E-Ink design concept" width="480" />
+Giao diện trắng đen, lấy cảm hứng từ tranh khắc mực và kiểu chữ sách, ưu tiên sự thoáng đãng, dễ đọc trên màn hình E-Ink. Hình bên dưới là bản phác thảo ý tưởng ban đầu, không phải ảnh chụp giao diện của phiên bản hiện tại.
 
-## Features
+<img src="app/src/main/assets/header_reference.png" alt="Ý tưởng thiết kế ban đầu của Boox Go Music" width="480" />
 
-- Local MP3, M4A and other Android-supported formats; multiple music folders, including subfolders. Successful folder scans open the Library automatically.
-- Play music in the background with MediaSession and headphone controls.
-- Playlist, favorites with a one-tap heart, search and metadata editing.
-- Embedded album art with a light engraved-record fallback.
-- E-Ink-friendly grayscale interface, Bokerlam font, adjustable text size, optional one-second playing indicators and page-transition effects and custom image theme.
-- Playback progress updates approximately once a second only while the player is visible and playing.
-- Accessible Bass, Vocal and Treble controls, four genre presets plus Flat, advanced per-band EQ, automatic gain headroom, volume and sleep timer (hardware support varies).
-- Responsive portrait and landscape layout.
-- Built-in test track: *Chronicle of Signers*. No ads or internet permission.
+## Tính năng chính
 
-## Install
+- Phát nhạc MP3, M4A và các định dạng được Android hỗ trợ từ bộ nhớ thiết bị.
+- Quản lý nhiều thư mục nhạc, bao gồm thư mục con. Tự chuyển đến Thư viện sau khi quét thành công.
+- Phát nhạc trong nền, điều khiển từ hệ thống và tai nghe tương thích.
+- Tạo danh sách phát, tìm kiếm, chỉnh sửa thông tin bài hát và đánh dấu yêu thích bằng một chạm.
+- Hiển thị ảnh bìa có sẵn trong bài nhạc; dùng hình đĩa vinyl nét khắc sáng khi không có ảnh.
+- Giao diện trắng đen với font Bokerlam, tùy chỉnh cỡ chữ và ảnh nền.
+- Hiệu ứng phát nhạc nhẹ tùy chọn, cập nhật tiến trình khoảng một lần mỗi giây khi trình phát đang hiển thị và phát nhạc.
+- Tinh chỉnh âm thanh cơ bản với Bass, Vocal, Treble và các chế độ Flat, Pop, Rock, Acoustic, Vocal; có Equalizer chuyên sâu, tự chừa khoảng giảm nguy cơ vỡ tiếng, điều chỉnh âm lượng và hẹn giờ ngủ. Khả năng hỗ trợ phụ thuộc thiết bị.
+- Bố cục tự thích ứng với màn hình dọc và ngang; từ v0.1.3, điện thoại có màn hình dọc dài sử dụng bố cục trình phát thu gọn, dành thêm diện tích cho danh sách nhạc.
+- Có sẵn bài nhạc mẫu *Chronicle of Signers* để thử ngay sau khi cài đặt.
+- Không quảng cáo, không yêu cầu quyền INTERNET.
 
-1. Open **Releases**, choose a published version and download its APK.
-2. Open the APK on the Android device and allow installation from that source when Android prompts.
-3. Open Boox Go Music. Play the sample, or use Settings → Music folders to add your local music.
-4. Updates signed with the same certificate can be installed over the old version.
+## Hướng dẫn cài đặt
 
-## Build and contribute
+1. Truy cập mục [Releases](https://github.com/maxforummfv/Boox-Go-Music/releases) và chọn phiên bản đã phát hành.
+2. Tải file APK trong mục Assets rồi mở trên thiết bị Android. Cho phép cài đặt từ nguồn tải nếu hệ thống yêu cầu.
+3. Mở Boox Go Music, thử bài nhạc mẫu hoặc vào **Cài đặt → Thư mục nhạc** để thêm nhạc của mình.
+4. Các bản cập nhật được ký bằng cùng chứng chỉ có thể cài đè lên bản cũ.
 
-- Android Studio, JDK 17, Android SDK Platform 35.
-- Open the repo as a Gradle project and sync.
-- Build a debug app and run unit tests:
+## Đóng góp và báo lỗi
+
+Nếu gặp vấn đề hoặc có ý tưởng cải thiện ứng dụng, hãy gửi góp ý tại [Issues](https://github.com/maxforummfv/Boox-Go-Music/issues). Khi báo lỗi, vui lòng ghi rõ tên thiết bị, phiên bản Android, chế độ hiển thị và các bước tái hiện lỗi. Tránh đính kèm tệp nhạc cá nhân, thông tin tài khoản hoặc ảnh chụp chứa dữ liệu riêng tư.
+
+Đặc biệt mong nhận được phản hồi về tốc độ làm mới màn hình E-Ink, bố cục trên thiết bị khác nhau, khả năng phát nhạc nền và thời lượng pin. Hiệu quả thực tế có thể khác nhau tùy thiết bị, firmware và cài đặt.
+
+## Biên dịch từ mã nguồn
+
+- Yêu cầu: Android Studio, JDK 17 và Android SDK Platform 35.
+- Mở repository dưới dạng dự án Gradle và đồng bộ các thư viện.
+- Biên dịch bản debug và chạy kiểm thử:
   - Windows: `gradlew.bat :app:assembleDebug :app:testDebugUnitTest`
   - macOS/Linux: `./gradlew :app:assembleDebug :app:testDebugUnitTest`
-- Debug builds use Android's local development certificate. They will not update an official APK signed by a different key. Use a separate test device or uninstall the differently signed app only after backing up data.
-- The source provides release signing through environment variables; the official private signing key is never committed. See [BUILDING.md](BUILDING.md).
-- The release APK is a separate build artifact, not stored in Git.
-- Please include the Android version, device model, display mode, and steps to reproduce when reporting bugs. Avoid attaching personal music, account data or private screenshots.
+- Bản debug sử dụng chứng chỉ phát triển Android cục bộ, không thể cài đè lên APK phát hành nếu khác chữ ký. Hãy dùng thiết bị thử nghiệm riêng hoặc sao lưu dữ liệu trước khi gỡ ứng dụng khác chữ ký.
+- Khóa ký bản phát hành chính thức không được lưu trên Git. Xem [BUILDING.md](BUILDING.md) để biết cách cấu hình ký APK bằng biến môi trường.
+- APK phát hành được cung cấp riêng trong mục Releases, không lưu trực tiếp trong mã nguồn.
 
-### Project status
+## Tình trạng dự án và giấy phép
 
-Version 0.1.3-alpha. The public source is available for review and community feedback. No general source-code license has been chosen yet. Third-party components retain their own licenses; bundled assets are included with the author's confirmation of distribution permission, not transferred or relicensed by this repository.
-
----
-
-## Tiếng Việt
-
-**Boox Go Music** là trình phát nhạc offline dành cho máy đọc sách E-Ink, ưu tiên BOOX Go 7. App do Dương Bùi phát triển, không phải ứng dụng chính thức của BOOX.
-
-- Thư viện nhiều thư mục, MP3/M4A, tìm kiếm, playlist và yêu thích; tự mở Thư viện sau khi thêm thư mục thành công.
-- Phát nền; điều khiển nhạc từ hệ thống và tai nghe.
-- Giao diện trắng đen nhẹ nhàng, font Bokerlam, hình đĩa khắc sáng.
-- Chọn ảnh nền, cỡ chữ, hiệu ứng phát nhạc nhẹ theo giây, EQ cơ bản/chuyên sâu, preset Pop/Rock/Acoustic/Vocal và hẹn giờ.
-- Bố cục phù hợp màn hình dọc và ngang; không quảng cáo, không quyền INTERNET.
-
-**Cài đặt:** tải APK từ [Releases](https://github.com/maxforummfv/Boox-Go-Music/releases). Đây là bản alpha, mọi góp ý về giao diện, độ mượt E-Ink, pin và lỗi phát nhạc đều được hoan nghênh ở [Issues](https://github.com/maxforummfv/Boox-Go-Music/issues).
-
-Muốn build mã nguồn: cài Android Studio, JDK 17, SDK 35; mở repo và chạy Gradle. Không cần khóa ký riêng để build debug. Giữ tuyệt đối khóa ký chính thức ngoài Git.
-
-*Hiệu quả pin, EQ, refresh E-Ink và khả năng chạy nền phụ thuộc từng thiết bị/cấu hình. Các thiết bị khác ngoài Go 7 cần kiểm thử thực tế.*
+Mã nguồn được công khai để cộng đồng tham khảo, kiểm tra và góp ý. Hiện dự án chưa lựa chọn giấy phép chung cho mã nguồn. Các thành phần của bên thứ ba giữ nguyên giấy phép tương ứng; tài nguyên đính kèm được đưa vào theo xác nhận quyền phân phối của tác giả, không đồng nghĩa với việc chuyển giao quyền sở hữu hoặc cấp lại giấy phép.
