@@ -1,9 +1,6 @@
 name: Android CI
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  # Chỉ chạy thủ công sau khi tài khoản GitHub được mở khóa CI.
   workflow_dispatch:
 permissions:
   contents: read
