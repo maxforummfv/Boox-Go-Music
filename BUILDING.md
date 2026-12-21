@@ -21,7 +21,7 @@ The project owner keeps the private upgrade key separately. Never commit any key
 
 ## GitHub Actions
 
-The CI workflow checks unit tests and builds a development APK. A maintained signing workflow can be enabled once the owner has configured repository secrets; release publication remains an explicit step until the tested build is approved.
+The Android CI workflow is temporarily manual-only (`workflow_dispatch`) while GitHub Actions access is locked. Commits and pull requests do not automatically trigger cloud builds. The owner can run CI manually when GitHub resolves the account restriction. In the meantime, build and sign locally using the instructions above, then attach the verified APK to a GitHub Release. Release publication stays manual; never commit the private signing key.
 
 ## Validation checklist
 
