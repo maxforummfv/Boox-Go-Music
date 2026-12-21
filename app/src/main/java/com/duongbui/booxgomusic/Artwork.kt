@@ -14,7 +14,7 @@ class Artwork(private val context: Context, private val store: MusicStore) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
     }
     private val mono = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
-    fun bind(view: ImageView, song: Song?) {
+    fun bind(view: ImageView, song: Song?): Boolean {
         view.scaleType=ImageView.ScaleType.CENTER_CROP
         view.colorFilter=mono
         val file=song?.cover?.takeIf { it.isNotBlank() }
@@ -23,6 +23,7 @@ class Artwork(private val context: Context, private val store: MusicStore) {
             view.colorFilter=null
             view.setImageDrawable(DiscDrawable())
         }
+        return bitmap != null
     }
     fun clear() { cache.evictAll() }
 
@@ -77,5 +78,48 @@ class HeaderArt(context: Context) : View(context) {
         val b=bitmap ?: return
         val src=Rect((b.width*.48f).toInt(),(b.height*.037f).toInt(),(b.width*.83f).toInt(),(b.height*.118f).toInt())
         canvas.drawBitmap(b,src,Rect(0,0,width,height),paint)
+    }
+}
+
+/** Vùng vẽ nhỏ, độc lập ảnh album và hàng danh sách. Không tự chạy timer. */
+class PlayingMark(context: Context, private val foreground: Int, private val record: Boolean = false,
+                  private val badge: Boolean = false) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var phase = 0
+    fun frame(next: Int) {
+        if (phase != next) { phase = next; invalidate() }
+    }
+    override fun onDraw(canvas: Canvas) {
+        val w=width.toFloat(); val h=height.toFloat()
+        if(w<=0 || h<=0)return
+        val unit=minOf(w,h)
+        paint.color=foreground
+        paint.style=Paint.Style.FILL
+        if(record) {
+            // Chỉ chấm và cung ngắn quanh tem giữa đĩa, không xoay bitmap lớn.
+            val radius=unit*.36f
+            val cx=w*.5f; val cy=h*.5f
+            paint.strokeWidth=maxOf(1f,unit*.055f); paint.strokeCap=Paint.Cap.ROUND;paint.style=Paint.Style.STROKE
+            val angle=phase*30f-90f
+            canvas.drawArc(cx-radius,cy-radius,cx+radius,cy+radius,angle,32f,false,paint)
+            paint.style=Paint.Style.FILL
+            val theta=Math.toRadians((angle+40).toDouble())
+            canvas.drawCircle(cx+radius*kotlin.math.cos(theta).toFloat(),cy+radius*kotlin.math.sin(theta).toFloat(),unit*.06f,paint)
+        }else{
+            if(badge){
+                paint.color=0xfff6f6f6.toInt()
+                canvas.drawRoundRect(0f,0f,w,h,unit*.14f,unit*.14f,paint)
+                paint.color=foreground
+            }
+            val heights=arrayOf(floatArrayOf(.35f,.66f,.44f),floatArrayOf(.60f,.34f,.72f),floatArrayOf(.43f,.75f,.35f),floatArrayOf(.72f,.46f,.58f))
+            val pattern=heights[phase%heights.size]
+            val stroke=unit*.12f
+            for(i in 0..2){
+                val x=w*(.28f+i*.22f)
+                val top=h*(.5f-pattern[i]/2)
+                val bottom=h*(.5f+pattern[i]/2)
+                canvas.drawRoundRect(x-stroke/2,top,x+stroke/2,bottom,stroke/2,stroke/2,paint)
+            }
+        }
     }
 }

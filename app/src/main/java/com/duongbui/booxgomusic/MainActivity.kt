@@ -16,6 +16,8 @@ import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.ClipDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
 import android.graphics.drawable.ShapeDrawable
 import android.graphics.drawable.shapes.OvalShape
@@ -77,6 +79,10 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     private var trackAdapter: TrackAdapter?=null
     private var list: ListView?=null
     private var heroImage: ImageView?=null
+    private var heroRecordMark: PlayingMark?=null
+    private var heroCoverMark: PlayingMark?=null
+    private var heroHasCover=false
+    private var eqAdvanced=false
     private var heroName: TextView?=null
     private var heroArtist: TextView?=null
     private var heroMeta: TextView?=null
@@ -113,12 +119,13 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         override fun run() {
             if (!shouldTick()) return
             updateTime()
+            updateMotion()
             scheduleTimeTick()
         }
     }
     // Chỉ cập nhật vùng thời gian khi đang nghe và nhìn thấy trang Đang phát.
     // Đồng bộ theo vị trí thật của ExoPlayer, không dùng đồng hồ tự cộng dồn.
-    private fun shouldTick() = started && selectedPage==Page.NOW && controller?.isPlaying==true && !isSeeking
+    private fun shouldTick() = started && hasWindowFocus() && selectedPage==Page.NOW && controller?.isPlaying==true && !isSeeking
     private fun scheduleTimeTick() {
         handler.removeCallbacks(refresh)
         if(shouldTick()) handler.postDelayed(refresh, nextProgressTick(controller?.currentPosition ?: 0L))
@@ -135,6 +142,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
                 updateButtons();updateTime()
                 if(events.contains(Player.EVENT_IS_PLAYING_CHANGED)) trackAdapter?.notifyDataSetChanged()
             }
+            updateMotion()
             scheduleTimeTick()
         }
         override fun onPlayerError(error: PlaybackException) { if(started) toast("Không phát được bài này. Hãy kiểm tra file và quyền thư mục.") }
@@ -185,6 +193,14 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             } catch (_:Exception) { toast("Chưa kết nối được bộ phát nhạc.") }
         }, mainExecutor)
         scheduleTimeTick()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if(started) {
+            if(hasFocus) { updateTime(); updateMotion() }
+            scheduleTimeTick()
+        }
     }
 
     override fun onStop() {
@@ -284,7 +300,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         render(true)
     }
     private fun clearRefs() {
-        trackAdapter=null;list=null;heroImage=null;heroName=null;heroArtist=null;heroMeta=null;heroHeart=null;playControl=null;shuffleControl=null;repeatControl=null
+        trackAdapter=null;list=null;heroImage=null;heroRecordMark=null;heroCoverMark=null;heroHasCover=false;heroName=null;heroArtist=null;heroMeta=null;heroHeart=null;playControl=null;shuffleControl=null;repeatControl=null
         seek=null;elapsed=null;remaining=null;nowCount=null;miniName=null;miniArtist=null;miniArt=null;miniPlay=null;settingsScroll=null;themePreview=null
         displaySong=null;isSeeking=false
     }
@@ -310,10 +326,9 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         addRule(shell,INK);makeNav()
         syncPlayer()
         if(animate) {
-            // E-Ink: chỉ một chuyển sắc ngắn, không trượt. Tiêu chuẩn: mờ + dịch nhẹ.
-            // Tắt: không chạy animation; cả ba không có hiệu ứng lặp.
+            // E-Ink chuyển trang ngay, chỉ cập nhật các vùng nhỏ khi đang nghe.
+            // Tiêu chuẩn giữ hiệu ứng chuyển trang ngắn cho màn hình thường.
             when(store.prefs.getInt("animation",1)) {
-                1 -> { body.alpha=.70f;body.animate().alpha(1f).setDuration(130).start() }
                 2 -> { body.alpha=.52f;body.translationY=dp(6).toFloat()
                     body.animate().alpha(1f).translationY(0f).setDuration(220).start() }
             }
@@ -390,7 +405,15 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         player.addView(hero,LinearLayout.LayoutParams(-1,-2))
         heroImage=ImageView(this).apply {background=GradientDrawable().apply{setColor(0x11ffffff);setStroke(dp(1),0xffaaaaaa.toInt())}}
         val coverSize=plan.cover
-        hero.addView(heroImage,LinearLayout.LayoutParams(dp(coverSize),dp(coverSize)))
+        // Hai vùng overlay có kích thước cố định; ảnh nằm nguyên vị trí.
+        val coverFrame=FrameLayout(this)
+        coverFrame.addView(heroImage,FrameLayout.LayoutParams(-1,-1))
+        heroRecordMark=PlayingMark(this,INK,record=true).apply{visibility=View.GONE}
+        heroCoverMark=PlayingMark(this,INK,badge=true).apply{visibility=View.GONE}
+        val markSize=dp((coverSize*.23f).coerceIn(22f,60f))
+        coverFrame.addView(heroRecordMark,FrameLayout.LayoutParams(markSize,markSize,Gravity.CENTER))
+        coverFrame.addView(heroCoverMark,FrameLayout.LayoutParams(dp(28),dp(28),Gravity.BOTTOM or Gravity.END).apply{setMargins(0,0,dp(5),dp(5))})
+        hero.addView(coverFrame,LinearLayout.LayoutParams(dp(coverSize),dp(coverSize)))
         spacer(hero,if(plan.playerWidth<350)8 else 14)
         val details=vertical().apply {gravity=Gravity.CENTER_VERTICAL;minimumHeight=dp(coverSize)}
         hero.addView(details,LinearLayout.LayoutParams(0,-2,1f))
@@ -410,8 +433,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         val controls=vertical().apply{pad(this,7,1,7,10)}
         player.addView(controls,LinearLayout.LayoutParams(-1,-2))
         seek=SeekBar(this).apply {
-            max=10000;progressTintList=ColorStateList.valueOf(INK);progressBackgroundTintList=ColorStateList.valueOf(0xffcccccc.toInt())
-            thumbTintList=ColorStateList.valueOf(INK);splitTrack=false;pad(this,0,0,0,0);contentDescription="Vị trí phát nhạc"
+            max=10000;styleSlider(this);pad(this,8,0,8,0);contentDescription="Vị trí phát nhạc"
             setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener {
                 override fun onStartTrackingTouch(seekBar: SeekBar?) {isSeeking=true;handler.removeCallbacks(refresh)}
                 override fun onStopTrackingTouch(seekBar: SeekBar?) {
@@ -590,6 +612,9 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     }
     private inner class TrackRow: LinearLayout(this@MainActivity){
         private val index=txt("",12f,MUTED,1,true).apply{gravity=Gravity.CENTER}
+        private val pulse=PlayingMark(this@MainActivity,WHITE).apply{visibility=View.GONE}
+        private var rowNumber=0
+        private var rowActive=false
         private val image=ImageView(this@MainActivity).apply {scaleType=ImageView.ScaleType.CENTER_CROP}
         private val title=txt("",16f,INK,1)
         private val artist=txt("",12.8f,MUTED,1)
@@ -600,7 +625,10 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         init{
             orientation=HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;pad(this,3,3,0,3)
             minimumHeight=dp(if(store.prefs.getBoolean("compact_rows",false))57 else 67)
-            addView(index,LayoutParams(dp(25),-2));spacer(this,4)
+            val indexFrame=FrameLayout(this@MainActivity)
+            indexFrame.addView(index,FrameLayout.LayoutParams(-1,-1))
+            indexFrame.addView(pulse,FrameLayout.LayoutParams(dp(22),dp(22),Gravity.CENTER))
+            addView(indexFrame,LayoutParams(dp(25),dp(30)));spacer(this,4)
             addView(image,LayoutParams(dp(43),dp(43)));spacer(this,9)
             val text=vertical();text.addView(title);text.addView(artist);addView(text,LayoutParams(0,-2,1f))
             if(listWidthDp()>=335) {spacer(this,3);addView(duration,LayoutParams(-2,-2))}
@@ -611,7 +639,8 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             bound=song
             val fg=if(active) WHITE else INK;val secondary=if(active)0xffeeeeee.toInt() else MUTED
             setBackgroundColor(if(active) (if(themeBitmap==null) 0xff393939.toInt() else 0xe6393939.toInt()) else Color.TRANSPARENT)
-            index.text=if(active&&controller?.isPlaying==true)"♪" else String.format("%02d",pos+1);index.setTextColor(secondary)
+            rowNumber=pos+1;rowActive=active
+            index.setTextColor(secondary);motion(currentPhase(), motionEnabled())
             title.text=song.title;title.setTextColor(fg);artist.text=song.artist;artist.setTextColor(secondary)
             duration.text=if(song.duration>0)formatTime(song.duration) else "–:–";duration.setTextColor(secondary)
             art.bind(image,song)
@@ -619,6 +648,33 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             heart.setImageDrawable(MusicIcon(if(checked)"heartfill" else "heart",fg));heart.contentDescription=if(checked)"Bỏ yêu thích ${song.title}" else "Thêm yêu thích ${song.title}"
             more.setImageDrawable(MusicIcon("more",fg));more.contentDescription="Tùy chọn ${song.title}"
         }
+        fun motion(phase:Int, animate:Boolean) {
+            val playing=rowActive && bound?.id==controller?.currentMediaItem?.mediaId && controller?.isPlaying==true
+            val moving=playing && animate
+            val desired=if(moving)View.VISIBLE else View.GONE
+            if(pulse.visibility!=desired)pulse.visibility=desired
+            val indexVisibility=if(moving)View.INVISIBLE else View.VISIBLE
+            if(index.visibility!=indexVisibility)index.visibility=indexVisibility
+            val label=if(playing)"♪" else String.format("%02d",rowNumber)
+            if(index.text!=label)index.text=label
+            if(moving)pulse.frame(phase)
+        }
+    }
+    private fun currentPhase()=playbackPhase(controller?.currentPosition ?: 0L,false)
+    private fun motionEnabled()=selectedPage==Page.NOW && store.prefs.getInt("animation",1)!=0
+    private fun updateMotion(){
+        val enabled=motionEnabled() && controller?.isPlaying==true
+        val phase=currentPhase()
+        fun show(mark:PlayingMark?, visible:Boolean){
+            mark ?: return
+            val next=if(visible)View.VISIBLE else View.GONE
+            if(mark.visibility!=next)mark.visibility=next
+            if(visible)mark.frame(phase)
+        }
+        show(heroRecordMark,enabled&&!heroHasCover)
+        show(heroCoverMark,enabled&&heroHasCover)
+        // Chỉ invalidate biểu tượng trong các hàng đang nhìn thấy; không refresh adapter mỗi giây.
+        list?.let { lv -> for(i in 0 until lv.childCount) (lv.getChildAt(i) as? TrackRow)?.motion(phase,enabled) }
     }
 
     private fun toggleHeart(id:String) {
@@ -635,14 +691,14 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             heroName?.text=s?.title ?: "Chưa có nhạc"
             heroArtist?.text=s?.artist ?: ""
             heroMeta?.text=s?.let { "${it.format} · ${it.album}" } ?: "Chọn thư mục chứa nhạc"
-            heroImage?.let{art.bind(it,s)}
+            heroImage?.let{heroHasCover=art.bind(it,s)}
             miniName?.text=s?.title ?: "Chưa có nhạc";miniArtist?.text=s?.artist ?: ""
             miniArt?.let{art.bind(it,s)}
             displaySong=s
         }
         heroHeart?.setImageDrawable(MusicIcon(if(s?.id in currentFavs)"heartfill" else "heart",INK))
         heroHeart?.contentDescription=if(s?.id in currentFavs)"Bỏ yêu thích" else "Thêm yêu thích"
-        updateButtons();updateTime();trackAdapter?.notifyDataSetChanged();scheduleTimeTick()
+        updateButtons();updateTime();trackAdapter?.notifyDataSetChanged();updateMotion();scheduleTimeTick()
     }
     private fun updateButtons() {
         val c=controller;val playing=c?.isPlaying==true
@@ -759,22 +815,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             }
         }
         section(col,"Tinh chỉnh âm thanh","wave", "Reset" to { resetEqualizer() }) {
-            switchRow(this,"Bật Equalizer",store.prefs.getBoolean("eq_enabled",true)){store.prefs.edit().putBoolean("eq_enabled",it).apply()}
-            val bands=eqBands()
-            if(bands.isEmpty() || !store.prefs.getBoolean("eq_available",false)) {
-                addView(txt("Bắt đầu phát nhạc để nhận các dải tần mà thiết bị hỗ trợ. Nếu thiết bị không hỗ trợ Equalizer, vẫn có thể chỉnh âm lượng và Preamp.",15f,MUTED,8))
-            }else{
-                val lo=store.prefs.getInt("eq_min",-1500)/100
-                val hi=store.prefs.getInt("eq_max",1500)/100
-                val min=lo.coerceAtMost(0);val max=hi.coerceAtLeast(0)
-                for(hz in bands){
-                    val name=if(hz>=1000)String.format(java.util.Locale.ROOT,"%.1f kHz",hz/1000f) else "$hz Hz"
-                    sliderRow(this,name,min,max,store.prefs.getInt("gain_$hz",0)/100,"dB",true){v->store.prefs.edit().putInt("gain_$hz",v*100).apply()}
-                }
-            }
-            sliderRow(this,"Preamp",-12,0,store.prefs.getInt("preamp",0),"dB",false){store.prefs.edit().putInt("preamp",it).apply()}
-            sliderRow(this,"Âm lượng",0,100,store.prefs.getInt("volume",100),"%",false){store.prefs.edit().putInt("volume",it).apply()}
-            addView(txt("Nếu tăng nhiều dải tần, giảm Preamp để hạn chế vỡ tiếng. Số dải tần phụ thuộc bộ Equalizer của Android.",14f,MUTED,8))
+            makeSoundSettings(this)
         }
         section(col,"Theme & giao diện","disc") {
             val preview=ImageView(this@MainActivity).apply{
@@ -797,7 +838,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             optionRow(this,"Cỡ chữ",arrayOf("Nhỏ","Vừa","Lớn"),store.prefs.getInt("text_scale",1)){store.prefs.edit().putInt("text_scale",it).apply();render(false)}
             switchRow(this,"Danh sách gọn",store.prefs.getBoolean("compact_rows",false)){store.prefs.edit().putBoolean("compact_rows",it).apply()}
             optionRow(this,"Hiệu ứng",arrayOf("Tắt","E-Ink","Tiêu chuẩn"),store.prefs.getInt("animation",1)){store.prefs.edit().putInt("animation",it).apply();render(true)}
-            addView(txt("Tắt: chuyển ngay. E-Ink: chuyển mờ ngắn. Tiêu chuẩn: chuyển mờ và dịch nhẹ. Chỉ dùng khi đổi trang.",14f,MUTED,6))
+            addView(txt("Tắt: không chuyển động. E-Ink: dấu phát nhạc cập nhật theo giây. Tiêu chuẩn: thêm chuyển trang nhẹ. Hiệu ứng dừng khi tạm dừng hoặc chạy nền.",14f,MUTED,6))
         }
         section(col,"Phát nhạc & hẹn giờ","timer"){
             addView(txt("Phát nền bằng MediaSession; điều khiển từ tai nghe và thanh thông báo. Tự tạm dừng khi tai nghe bị rút/ngắt và âm thanh chuyển sang loa.",15f,MUTED,8))
@@ -809,7 +850,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             timerRow.addView(outline(sleepLabel,14f){selectSleep()})
             addView(timerRow)
         }
-        col.addView(txt("Boox Go Music · 0.1.1 alpha\nA Music Player by Dương Bùi",12f,MUTED,2).apply{gravity=Gravity.CENTER;pad(this,0,17,0,10)})
+        col.addView(txt("Boox Go Music · 0.1.2 alpha\nA Music Player by Dương Bùi",12f,MUTED,2).apply{gravity=Gravity.CENTER;pad(this,0,17,0,10)})
         scroll.post { scroll.scrollTo(0,eqScroll) }
     }
     private fun section(parent: LinearLayout,title:String,kind:String,action:Pair<String,()->Unit>?=null,block:LinearLayout.()->Unit) {
@@ -832,29 +873,122 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             AlertDialog.Builder(this).setTitle(label).setSingleChoiceItems(values,index){d,i->d.dismiss();change(i)}.setNegativeButton("Hủy",null).show()
         });parent.addView(row)
     }
+    private fun styleSlider(bar:SeekBar) {
+        // Track vẽ riêng để BOOX không làm mất đường mảnh của theme Android.
+        fun track(color:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(2).toFloat();setSize(dp(100),dp(4))}
+        val layers=LayerDrawable(arrayOf(
+            track(0xffa4a4a4.toInt()),
+            ClipDrawable(track(INK),Gravity.LEFT,ClipDrawable.HORIZONTAL)
+        )).apply{
+            setId(0,android.R.id.background);setId(1,android.R.id.progress)
+            for(i in 0..1){setLayerHeight(i,dp(4));setLayerGravity(i,Gravity.CENTER_VERTICAL or Gravity.FILL_HORIZONTAL)}
+        }
+        bar.progressTintList=null;bar.progressBackgroundTintList=null;bar.thumbTintList=null
+        bar.progressDrawable=layers
+        bar.thumb=GradientDrawable().apply{shape=GradientDrawable.OVAL;setColor(INK);setSize(dp(16),dp(16))}
+        bar.thumbOffset=dp(8);bar.splitTrack=false
+        pad(bar,10,0,10,0)
+    }
+
+    private fun makeSoundSettings(parent:LinearLayout) {
+        val prefs=store.prefs
+        val bandCenters=eqBands()
+        val available=prefs.getBoolean("eq_available",false)&&bandCenters.isNotEmpty()
+        switchRow(parent,"Bật tinh chỉnh âm thanh",prefs.getBoolean("eq_enabled",true)){
+            prefs.edit().putBoolean("eq_enabled",it).apply()
+        }
+        if(!available) parent.addView(txt("Thiết lập được lưu. Hãy phát nhạc để kiểm tra EQ của máy; một số thiết bị không hỗ trợ.",14f,MUTED,4))
+        val mode=horizontal()
+        listOf("Cơ bản","Chuyên sâu").forEachIndexed { i,label->
+            val tab=txt(label,17f,if(eqAdvanced==(i==1))INK else MUTED).apply{gravity=Gravity.CENTER;minHeight=dp(42)}
+            val col=vertical();col.addView(tab,LinearLayout.LayoutParams(-1,-2))
+            col.addView(View(this).apply{setBackgroundColor(if(eqAdvanced==(i==1))INK else RULE)},LinearLayout.LayoutParams(-1,dp(if(eqAdvanced==(i==1))2 else 1)))
+            mode.addView(col,LinearLayout.LayoutParams(0,-2,1f));clicked(col){eqAdvanced=i==1;render(false)}
+        }
+        parent.addView(mode);spacer(parent,8)
+        var curve=prefs.soundCurve()
+        val lo=(prefs.getInt("eq_min",-1500)/100).coerceIn(-15,0)
+        val hi=(prefs.getInt("eq_max",1500)/100).coerceIn(0,15)
+        fun save(value:SoundCurve, enable:Boolean=false) {
+            curve=value
+            val editor=prefs.edit().putString("sound_curve",curve.encode())
+            if(enable)editor.putBoolean("eq_enabled",true)
+            editor.apply()
+        }
+        if(!eqAdvanced) {
+            val choice=txt("Phong cách âm thanh",17f,INK)
+            parent.addView(choice)
+            val selected=txt(if(curve.name=="custom")"Đang dùng: Tùy chỉnh" else "Đang dùng: ${soundPresets.firstOrNull{it.key==curve.name}?.title ?: "Tùy chỉnh"}",14f,MUTED)
+            parent.addView(selected)
+            // 4 preset + mặc định. Hai cột giúp chữ lớn và dễ chọn trên màn dọc.
+            val cards=mutableListOf<Pair<TextView,SoundPreset>>()
+            fun repaint(){
+                selected.text=if(curve.name=="custom")"Đang dùng: Tùy chỉnh" else "Đang dùng: ${soundPresets.firstOrNull{it.key==curve.name}?.title ?: "Tùy chỉnh"}"
+                cards.forEach{(v,preset)->val active=curve.name==preset.key
+                    v.text=(if(active)"✓  " else "")+preset.title+"\n"+preset.subtitle
+                    v.setTextColor(if(active)WHITE else INK)
+                    v.background=GradientDrawable().apply{setColor(if(active)0xff454545.toInt() else panelColor());setStroke(dp(1),if(active)INK else RULE);cornerRadius=dp(4).toFloat()}
+                    v.isSelected=active
+                }
+            }
+            for(group in soundPresets.chunked(2)){
+                val row=horizontal()
+                for(preset in group){
+                    if(row.childCount>0)spacer(row,8)
+                    val v=txt("",15f,INK,4).apply{gravity=Gravity.CENTER_VERTICAL;pad(this,10,8,10,8);minHeight=dp(67)}
+                    cards.add(v to preset);clicked(v){save(preset.curve(),true);prefs.edit().putInt("preamp",0).apply();render(false)}
+                    row.addView(v,LinearLayout.LayoutParams(0,-2,1f))
+                }
+                if(group.size==1){spacer(row,8);row.addView(View(this),LinearLayout.LayoutParams(0,1,1f))}
+                parent.addView(row);spacer(parent,6)
+            }
+            repaint()
+            val labels=listOf("Bass · Âm trầm","Vocal · Giọng hát","Treble · Âm cao")
+            val values=curve.basicValues()
+            labels.forEachIndexed{index,label->
+                sliderRow(parent,label,lo,hi,values[index],"dB",true,commit={render(false)}){v->
+                    save(curve.withBasic(index,v));repaint()
+                }
+            }
+            parent.addView(txt("Chỉnh cơ bản tạo lại đường EQ ba vùng. Mở Chuyên sâu để tinh chỉnh từng dải tần.",14f,MUTED,4))
+        } else {
+            if(available){
+                for(hz in bandCenters){
+                    val name=if(hz>=1000)String.format(java.util.Locale.ROOT,"%.1f kHz",hz/1000f) else "$hz Hz"
+                    sliderRow(parent,name,lo,hi,(curve.gainAt(hz)/100f).roundToInt(),"dB",true){v->
+                        save(curve.withBand(bandCenters,hz,v*100,lo*100,hi*100))
+                    }
+                }
+            } else parent.addView(txt("Chưa nhận được các dải tần EQ của thiết bị.",15f,MUTED,3))
+            sliderRow(parent,"Preamp",-15,0,prefs.getInt("preamp",0),"dB",false){prefs.edit().putInt("preamp",it).apply()}
+            parent.addView(txt("Tự giảm gain khi tăng EQ để hạn chế méo tiếng; Preamp cho phép giảm thêm.",14f,MUTED,4))
+        }
+        sliderRow(parent,"Âm lượng",0,100,prefs.getInt("volume",100),"%",false){prefs.edit().putInt("volume",it).apply()}
+    }
     private fun sliderRow(parent: LinearLayout,label:String,min:Int,max:Int,current:Int,unit:String,signed:Boolean,commit:(()->Unit)?=null,change:(Int)->Unit) {
         val row=horizontal()
-        row.addView(txt(label,15f,INK,3),LinearLayout.LayoutParams(dp(if(screenWidthDp()<360)91 else 110),-2))
+        val labelWidth=if(screenWidthDp()<360)108 else if(screenWidthDp()<480)126 else 158
+        row.addView(txt(label,15f,INK,3),LinearLayout.LayoutParams(dp(labelWidth),-2))
         val value=txt("",15f,MUTED).apply{gravity=Gravity.END}
         fun show(n:Int) {value.text=(if(signed&&n>0)"+" else "")+n+(if(unit=="%")unit else " $unit")}
         show(current.coerceIn(min,max))
         val bar=SeekBar(this).apply{
-            this.max=(max-min).coerceAtLeast(1);progress=current.coerceIn(min,max)-min
-            progressTintList=ColorStateList.valueOf(INK);thumbTintList=ColorStateList.valueOf(INK);contentDescription=label
+            this.max=(max-min).coerceAtLeast(1);styleSlider(this);progress=current.coerceIn(min,max)-min
+            contentDescription=label
             setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
                 override fun onStartTrackingTouch(bar:SeekBar?){}
                 override fun onStopTrackingTouch(bar:SeekBar?){commit?.invoke()}
                 override fun onProgressChanged(bar:SeekBar?,progress:Int,fromUser:Boolean){if(fromUser){val n=(progress+min).coerceIn(min,max);show(n);change(n)}}
             })
         }
-        row.addView(bar,LinearLayout.LayoutParams(0,dp(48),1f));row.addView(value,LinearLayout.LayoutParams(dp(76),-2));parent.addView(row)
+        row.addView(bar,LinearLayout.LayoutParams(0,dp(48),1f));row.addView(value,LinearLayout.LayoutParams(dp(if(screenWidthDp()<360)57 else 70),-2));parent.addView(row)
     }
     private fun eqBands():List<Int> = try {val a=JSONArray(store.prefs.getString("eq_bands","[]"));(0 until a.length()).map{a.getInt(it)}} catch(_:Exception){emptyList()}
     private fun resetEqualizer(){
         val e=store.prefs.edit()
         store.prefs.all.keys.filter{it.startsWith("gain_")}.forEach{e.remove(it)}
-        e.putInt("preamp",0).putBoolean("eq_enabled",true).apply()
-        render(false);toast("Equalizer đã về 0 dB")
+        e.putString("sound_curve",soundPresets.first().curve().encode()).putInt("preamp",0).putBoolean("eq_enabled",true).apply()
+        render(false);toast("Đã khôi phục âm thanh mặc định")
     }
     private fun selectSleep() {
         val times=intArrayOf(0,15,30,60,90)
@@ -883,7 +1017,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             try {
                 contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 store.addSource(FolderSource(uri.toString(),store.folderLabel(uri)))
-                scanLibrary()
+                scanLibrary(uri.toString())
             } catch(_:Exception){toast("Android chưa cấp quyền đọc thư mục. Hãy chọn thư mục nhạc cụ thể.")}
         }else if(requestCode==PICK_THEME) {
             worker.execute{
@@ -910,7 +1044,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
                 store.removeSource(f.uri);songs=store.songs();art.clear();render(false);scanLibrary()
             }.setNegativeButton("Hủy",null).show()
     }
-    private fun scanLibrary(){
+    private fun scanLibrary(openLibraryFor:String?=null){
         if(scanning)return
         if(store.sources().isEmpty()){toast("Hãy chọn thư mục nhạc.");return}
         scanning=true;render(false);toast("Đang quét nhạc…")
@@ -918,8 +1052,17 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             try {
                 val result=store.scan()
                 runOnUiThread {
-                    if(!isDestroyed){scanning=false;songs=store.songs();art.clear();currentFavs=store.favorites();render(false)
-                        toast(if(result.errors.isEmpty())"Đã tìm thấy ${result.count} bài" else "${result.count} bài · Không truy cập được: ${result.errors.joinToString()}")}
+                    if(!isDestroyed){
+                        scanning=false;songs=store.songs();art.clear();currentFavs=store.favorites()
+                        // Chỉ tự chuyển sau khi thư mục mới thực sự quét thành công.
+                        if(openLibraryFor!=null && openLibraryFor !in result.failedSources){
+                            libraryMode="Bài hát";libraryGroup=null;searchVisible=false;searchQuery=""
+                            changePage(Page.LIBRARY)
+                        }else render(false)
+                        val message=if(result.added>0)"Đã thêm ${result.added} bài · ${result.count} bài trong thư viện"
+                            else "Không có bài mới · ${result.count} bài trong thư viện"
+                        toast(if(result.errors.isEmpty())message else "$message · Không truy cập được: ${result.errors.joinToString()}")
+                    }
                 }
             } catch(_:Exception){runOnUiThread{if(!isDestroyed){scanning=false;render(false);toast("Không quét được thư viện. Thử lại.")}}}
         }

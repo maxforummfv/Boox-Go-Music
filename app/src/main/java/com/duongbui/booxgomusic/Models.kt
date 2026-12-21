@@ -33,7 +33,7 @@ fun formatTime(milliseconds: Long): String {
     else String.format(Locale.ROOT, "%02d:%02d", seconds/60, seconds%60)
 }
 fun volumeWithPreamp(volume: Int, gain: Int): Float =
-    (volume.coerceIn(0, 100) / 100f * 10.0.pow(gain.coerceIn(-12, 0) / 20.0)).toFloat().coerceIn(0f, 1f)
+    (volume.coerceIn(0, 100) / 100f * 10.0.pow(gain.coerceIn(-15, 0) / 20.0)).toFloat().coerceIn(0f, 1f)
 fun toggleFavorite(current: Set<String>, id: String): Set<String> =
     if (id in current) current - id else current + id
 

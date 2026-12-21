@@ -111,18 +111,20 @@ class MusicStore private constructor(private val app: Context) {
         } catch (_: Exception) { "Thư mục nhạc" }
     }
 
-    data class ScanResult(val count: Int, val errors: List<String>)
+    data class ScanResult(val count: Int, val added: Int, val errors: List<String>, val failedSources: Set<String>)
     /** Quét một lần trên luồng nền. Dùng ngày/size để tránh đọc metadata lại. */
     @Synchronized fun scan(): ScanResult {
         val old = cached.associateBy { it.id }
         val found = LinkedHashMap<String,Song>()
         val errors = mutableListOf<String>()
+        val failedSources = mutableSetOf<String>()
         for (source in sources()) {
             val tree = Uri.parse(source.uri)
             try {
                 scanTree(tree, DocumentsContract.getTreeDocumentId(tree), source.label, source, old, found, HashSet())
             } catch (e: Exception) {
                 errors.add(source.label)
+                failedSources.add(source.uri)
                 // Giữ cache khi quyền bị thu hồi hoặc thẻ nhớ tạm thời không sẵn sàng.
                 cached.filter { it.root == source.uri }.forEach { found.putIfAbsent(it.id,it) }
             }
@@ -131,7 +133,7 @@ class MusicStore private constructor(private val app: Context) {
         writeLibrary(next)
         val valid = next.mapNotNull { it.cover.takeIf(String::isNotBlank) }.toHashSet()
         coverDir.listFiles()?.filter { it.name !in valid }?.forEach { it.delete() }
-        return ScanResult(next.size,errors)
+        return ScanResult(next.size,next.count { it.id !in old },errors,failedSources)
     }
     private fun scanTree(tree: Uri, docId: String, path: String, source: FolderSource, old: Map<String,Song>,
                          found: MutableMap<String,Song>, visited: MutableSet<String>) {

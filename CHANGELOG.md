@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2-alpha
+- Open the Library after a newly added folder is successfully scanned; show new-track count and report inaccessible sources without interrupting playback.
+- Split audio tuning into Basic (Bass, Vocal, Treble, Flat/Pop/Rock/Acoustic/Vocal presets) and Advanced (device EQ bands and Preamp). Existing EQ settings are migrated; gain headroom is applied automatically.
+- Make slider tracks visible in grayscale.
+- Add one-second playing marks on the record/album art and active list row; no continuous bitmap rotation or full-list redraw. Off disables these marks; refresh stops while paused or out of focus.
+- Keep the same package ID and upgrade signing certificate. Physical-device verification remains necessary.
+
 ## 0.1.1-alpha
 - Update progress from actual playback near each one-second boundary; suspend UI refresh when not needed.
 - Increase default text size and settings readability.

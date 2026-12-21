@@ -40,6 +40,7 @@ class PlaybackService : MediaSessionService(), SharedPreferences.OnSharedPrefere
     private var activeSessionId = C.AUDIO_SESSION_ID_UNSET
     private val handler = Handler(Looper.getMainLooper())
     private var ready = false
+    private val applySoundTask = Runnable { if (::player.isInitialized) applySound() }
 
     private val sleepTask = Runnable {
         if (::player.isInitialized) {
@@ -141,19 +142,31 @@ class PlaybackService : MediaSessionService(), SharedPreferences.OnSharedPrefere
     private fun applySound() {
         val prefs = store.prefs
         val enabled = prefs.getBoolean("eq_enabled",true)
-        player.volume = volumeWithPreamp(prefs.getInt("volume",100),if(enabled)prefs.getInt("preamp",0) else 0)
-        val effect = equalizer ?: return
+        val effect = equalizer
+        val manual = if(enabled) prefs.getInt("preamp",0) else 0
+        val volume = prefs.getInt("volume",100)
+        // Lưu curve độc lập số dải tần; khi có session mới, áp lại theo tần số thực tế.
+        if(effect == null) {
+            player.volume = volumeWithPreamp(volume,manual)
+            return
+        }
         try {
             effect.enabled = enabled
             if (enabled) {
                 val range = effect.bandLevelRange
-                for (i in 0 until effect.numberOfBands.toInt()) {
-                    val hz = effect.getCenterFreq(i.toShort()) / 1000
-                    val gain = prefs.getInt("gain_$hz",0).coerceIn(range[0].toInt(),range[1].toInt())
-                    effect.setBandLevel(i.toShort(),gain.toShort())
+                val curve = prefs.soundCurve()
+                val gains = (0 until effect.numberOfBands.toInt()).map { i ->
+                    curve.gainAt(effect.getCenterFreq(i.toShort()) / 1000).coerceIn(range[0].toInt(),range[1].toInt())
                 }
-            }
-        } catch (_: Exception) { prefs.edit().putBoolean("eq_available",false).apply() }
+                // Hạ âm lượng trước khi áp đường EQ mới để hạn chế đỉnh tín hiệu.
+                player.volume = volumeWithPreamp(volume,safePreamp(manual,gains))
+                gains.forEachIndexed { i, gain -> effect.setBandLevel(i.toShort(),gain.toShort()) }
+            } else player.volume = volumeWithPreamp(volume,0)
+            if(!prefs.getBoolean("eq_available",false)) prefs.edit().putBoolean("eq_available",true).apply()
+        } catch (_: Exception) {
+            player.volume = volumeWithPreamp(volume,manual)
+            prefs.edit().putBoolean("eq_available",false).apply()
+        }
     }
 
     private fun scheduleSleep() {
@@ -165,7 +178,11 @@ class PlaybackService : MediaSessionService(), SharedPreferences.OnSharedPrefere
     override fun onSharedPreferenceChanged(prefs: SharedPreferences?, key: String?) {
         if (key == null) return
         if (key == "sleep_until") scheduleSleep()
-        if (key.startsWith("gain_") || key in setOf("eq_enabled","preamp","volume")) applySound()
+        if (key.startsWith("gain_") || key in setOf("eq_enabled","preamp","volume","sound_curve")) {
+            // Gộp các thay đổi liên tiếp do slider kéo, tránh gửi nhiều lệnh cùng một frame.
+            handler.removeCallbacks(applySoundTask)
+            handler.postDelayed(applySoundTask,35L)
+        }
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {

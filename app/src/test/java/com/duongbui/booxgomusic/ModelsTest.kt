@@ -44,4 +44,37 @@ class ModelsTest {
         assertTrue(landscape.twoPane)
         assertTrue(landscape.queueWidth>300)
     }
+    @Test fun eqPresetsAndInterpolation() {
+        val pop=soundPresets.first{it.key=="pop"}.curve()
+        assertEquals(300,pop.gainAt(60))
+        assertEquals(100,pop.gainAt(1500))
+        assertEquals(300,pop.gainAt(14000))
+        assertTrue(pop.gainAt(230) in 100..300)
+        assertEquals(pop,SoundCurve.decode(pop.encode()))
+        assertNull(SoundCurve.decode("broken"))
+        assertEquals(5,soundPresets.map{it.curve().points}.distinct().size)
+    }
+    @Test fun basicAndAdvancedUseSameCurve() {
+        val flat=soundPresets.first().curve()
+        val basic=flat.withBasic(0,5).withBasic(1,2)
+        assertEquals(listOf(5,2,0),basic.basicValues())
+        val bands=listOf(60,230,910,3600,14000)
+        val custom=basic.withBand(bands,910,-300,-1500,1500)
+        assertEquals(-300,custom.gainAt(910))
+        assertEquals(basic.gainAt(60),custom.gainAt(60))
+        assertEquals("custom",custom.name)
+        assertEquals(custom,SoundCurve.decode(custom.encode()))
+    }
+    @Test fun automaticHeadroom() {
+        assertEquals(-6,safePreamp(0,listOf(-200,550,200)))
+        assertEquals(-8,safePreamp(-8,listOf(500,0)))
+        assertEquals(0,safePreamp(0,listOf(-400,0)))
+        assertEquals(-15,safePreamp(0,listOf(1500)))
+    }
+    @Test fun discretePlaybackMotion() {
+        assertEquals(0,playbackPhase(999,false))
+        assertEquals(1,playbackPhase(1000,false))
+        assertEquals(1,playbackPhase(1999,false))
+        assertEquals(0,playbackPhase(12000,false))
+    }
 }

@@ -16,13 +16,13 @@ The original monochrome design concept below established the visual direction. I
 
 ## Features
 
-- Local MP3, M4A and other Android-supported formats; multiple music folders, including subfolders.
+- Local MP3, M4A and other Android-supported formats; multiple music folders, including subfolders. Successful folder scans open the Library automatically.
 - Play music in the background with MediaSession and headphone controls.
 - Playlist, favorites with a one-tap heart, search and metadata editing.
 - Embedded album art with a light engraved-record fallback.
-- E-Ink-friendly grayscale interface, Bokerlam font, adjustable text size, optional page-transition effects and custom image theme.
+- E-Ink-friendly grayscale interface, Bokerlam font, adjustable text size, optional one-second playing indicators and page-transition effects and custom image theme.
 - Playback progress updates approximately once a second only while the player is visible and playing.
-- Equalizer, preamp, volume and sleep timer (hardware support varies).
+- Accessible Bass, Vocal and Treble controls, four genre presets plus Flat, advanced per-band EQ, automatic gain headroom, volume and sleep timer (hardware support varies).
 - Responsive portrait and landscape layout.
 - Built-in test track: *Chronicle of Signers*. No ads or internet permission.
 
@@ -47,7 +47,7 @@ The original monochrome design concept below established the visual direction. I
 
 ### Project status
 
-Version 0.1.1-alpha. The public source is available for review and community feedback. No general source-code license has been chosen yet. Third-party components retain their own licenses; bundled assets are included with the author's confirmation of distribution permission, not transferred or relicensed by this repository.
+Version 0.1.2-alpha. The public source is available for review and community feedback. No general source-code license has been chosen yet. Third-party components retain their own licenses; bundled assets are included with the author's confirmation of distribution permission, not transferred or relicensed by this repository.
 
 ---
 
@@ -55,10 +55,10 @@ Version 0.1.1-alpha. The public source is available for review and community fee
 
 **Boox Go Music** là trình phát nhạc offline dành cho máy đọc sách E-Ink, ưu tiên BOOX Go 7. App do Dương Bùi phát triển, không phải ứng dụng chính thức của BOOX.
 
-- Thư viện nhiều thư mục, MP3/M4A, tìm kiếm, playlist và yêu thích.
+- Thư viện nhiều thư mục, MP3/M4A, tìm kiếm, playlist và yêu thích; tự mở Thư viện sau khi thêm thư mục thành công.
 - Phát nền; điều khiển nhạc từ hệ thống và tai nghe.
 - Giao diện trắng đen nhẹ nhàng, font Bokerlam, hình đĩa khắc sáng.
-- Chọn ảnh nền, cỡ chữ, hiệu ứng, EQ, hẹn giờ.
+- Chọn ảnh nền, cỡ chữ, hiệu ứng phát nhạc nhẹ theo giây, EQ cơ bản/chuyên sâu, preset Pop/Rock/Acoustic/Vocal và hẹn giờ.
 - Bố cục phù hợp màn hình dọc và ngang; không quảng cáo, không quyền INTERNET.
 
 **Cài đặt:** tải APK từ [Releases](https://github.com/maxforummfv/Boox-Go-Music/releases). Đây là bản alpha, mọi góp ý về giao diện, độ mượt E-Ink, pin và lỗi phát nhạc đều được hoan nghênh ở [Issues](https://github.com/maxforummfv/Boox-Go-Music/issues).
